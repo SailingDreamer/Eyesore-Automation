@@ -5,6 +5,7 @@
 package com.mycompany.guidesign.variables;
 
 
+import com.mycompany.guidesign.NewJPanel;
 import java.awt.Robot;
 import java.util.*;
 import com.mycompany.guidesign.helpers.*;
@@ -14,6 +15,7 @@ import java.io.Serializable;
 import javax.swing.JLabel;
 
 import com.mycompany.guidesign.blocks.BaseBlock;
+import com.mycompany.guidesign.enums.VariableType;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Robot;
@@ -23,133 +25,90 @@ import java.util.List;
 import javax.swing.JLabel;
 
 public class VariableDeclaration extends BaseBlock implements Serializable {
-	private List<BaseBlock> instructions;
+//	private List<BaseBlock> instructions;
+//	
+//        private JLabel hostLabel;
+        private VariableType dataType;
+        
+        private Object data;
+                
+        private String name;
 	
         private JLabel hostLabel;
         
-	public BlockOperation() {
-		this.instructions = new ArrayList<BaseBlock>();
+        private String variableAssignmentErrors;
+        
+	public VariableDeclaration() {
+		this.dataType = VariableType.UNKNOWN;
+                this.data = "";
+                this.name = "";
+                this.variableAssignmentErrors = "";
 	}
         
-        public BlockOperation(List<BaseBlock> instructions) {
-		this.instructions = instructions;
+        public VariableDeclaration(VariableType dataType, String data) {
+		this.dataType = dataType;
+                this.data = data;
+                this.name = "";
+                this.variableAssignmentErrors = "";
 	}
         
-        public void moveRelativeToCurr(Dimension dimension) {
-            Point point = this.hostLabel.getLocation();
-            
-            this.hostLabel.setBounds(point.x + dimension.width, point.y + dimension.height, this.hostLabel.getWidth(), this.hostLabel.getHeight());
-            
-            if(this.instructions != null) {
-                for (BaseBlock instruction : this.instructions) {
-                    instruction.moveRelativeToCurr(dimension);
-                }
-            }
-        }
+        public VariableDeclaration(VariableType dataType, int data) {
+		this.dataType = dataType;
+                this.data = data;
+                this.name = "";
+                this.variableAssignmentErrors = "";
+	}
         
-        public void updateDeletion(BaseBlock block) {
-//           clearNullInstructions();
-            
-//           for (BaseBlock blockOffspring : this.instructions) {
-//               if (blockOffspring == block) {
-//                   this.instructions.remove(block);
-//               } else {
-//                   if (blockOffspring != null) {
-//                    blockOffspring.updateDeletion(block);
-//                   }
-//               }
-//           } 
-            for (int i = this.instructions.size()-1; i >= 0; i--) {
-                BaseBlock blockOffspring = this.instructions.get(i);
-                if (blockOffspring == block) {
-                    this.instructions.remove(block);
-                } else {
-                    if (blockOffspring != null) {
-                     blockOffspring.updateDeletion(block);
-                    }
-               }
-           }
-        } 
-        
-        public void clearNullInstructions() {
-            for (int i = this.instructions.size()-1; i >= 0; i--) {
-                BaseBlock blockOffspring = this.instructions.get(i);
-//                System.out.println(block);
-//                System.out.println(block.getJLabel());
-                if (blockOffspring == null) {
-                    System.out.println("removing null block");
-                    this.instructions.remove(blockOffspring);
-                }
-            }
-        }
-        
-        private int orderingPositionInArrForNextOperation(JLabel labelToBePlaced) {
-            if (this.instructions.isEmpty()) {
-                return 0;
-            }
-            
-            int minimumDisplacement = 100000;
-//            BaseBlock closestBlock = null;
-            int closestArrLocation = 0;
-            
-            for (int i = 0; i < this.instructions.size(); i++) {
-                BaseBlock block = this.instructions.get(i);
-                JLabel label = block.getJLabel();
-                
-                int iterationLabelPositionX = label.getLocation().x - labelToBePlaced.getLocation().x;
-                
-                if (iterationLabelPositionX >= 0) {
-                    int iterationLabelDisplacementX = Math.abs(iterationLabelPositionX);
-                    if (iterationLabelDisplacementX < minimumDisplacement) {
-                        minimumDisplacement = iterationLabelDisplacementX;
-                        closestArrLocation = i;
-                    }
-                }
-            }
-            
-            return closestArrLocation;
-        }
-        
-        private void repositionOffshootBlocks() {
-            int totalOffshootWidth = 110 * this.instructions.size()-1;
-            if (totalOffshootWidth < 0) {
-                totalOffshootWidth= 0;
-            }
-            Point hostLocation = this.hostLabel.getLocation();
-                   
-            System.out.println(this.instructions.size());
-            
-            for (int i = 0; i < this.instructions.size(); i++) {
-                BaseBlock block = this.instructions.get(i);
-                JLabel label = block.getJLabel();
-                
-                Point currentLabelPosition = label.getLocation();
-                
-//                Point desiredLabelPosition = new Point(hostLocation.x+(110*i) - (this.instructions.size() != 1 ? (totalOffshootWidth/2) : 0), hostLocation.y+110);
-                Point desiredLabelPosition = new Point(hostLocation.x+(110*(i-(1))) - (totalOffshootWidth/2), hostLocation.y+120);
+        public VariableDeclaration(VariableType dataType, boolean data) {
+		this.dataType = dataType;
+                this.data = data;
+                this.name = "";
+                this.variableAssignmentErrors = "";
+	}
 
-//                label.setBounds(hostLocation.x+90*i - (totalOffshootWidth/2), hostLocation.y-110, label.getWidth(), label.getHeight());
-//                System.out.println("-----------------------------");
-//                System.out.println(desiredLabelPosition.x);
-//                System.out.println(desiredLabelPosition.y);
-//                System.out.println(currentLabelPosition.x-desiredLabelPosition.x);
-//                System.out.println(currentLabelPosition.y-desiredLabelPosition.y);
-                //update all children with relative point information
-                block.moveRelativeToCurr(new Dimension(desiredLabelPosition.x-currentLabelPosition.x, desiredLabelPosition.y-currentLabelPosition.y));
+        
+        public Object getData() {
+            return this.data;
+        }
+        
+        public void setData(Object type) {
+            //setData current dataType test to ensure continuity
+            
+            System.out.println(this);
+            System.out.println(this.dataType);
+            
+            try {
+                switch (this.dataType) {
+                    case VariableType.UNKNOWN:
+                        this.data = type;
+                    case VariableType.BOOLEAN:
+                        this.data = Boolean.parseBoolean((String) type);
+                    case VariableType.INTEGER:
+                        this.data = Integer.parseInt((String) type);
+                    case VariableType.STRING:
+                        this.data = String.valueOf(type);
+                }
+            } catch (Exception e) {
+                throw new IllegalArgumentException("setData() type is incorrect with input type");
             }
+            
         }
         
-        public void addOtherBlock(BaseBlock other) {
-            //place baseblock in correct ordering position based on the positioning of the other jlabels in set 'instructions'
-//            clearNullInstructions();
-            this.instructions.add(orderingPositionInArrForNextOperation(other.getJLabel()), other);
-            repositionOffshootBlocks();
-            clearNullInstructions();
+        
+        
+        public VariableType getDataType() {
+            return this.dataType;
         }
         
-        public List<BaseBlock> getStorageArray() {
-            return this.instructions;
+        public void setDataType(VariableType type) {
+            
+            this.dataType = type;
+            
+            System.out.println(this);
+            System.out.println(this.dataType);
         }
+        
+        
         
         public void setJLabel(JLabel label) {
             this.hostLabel = label;
@@ -158,25 +117,82 @@ public class VariableDeclaration extends BaseBlock implements Serializable {
         public JLabel getJLabel() {
             return this.hostLabel;
         }
-	
+        
+       
+        // variable declarations don't move
+        public void moveRelativeToCurr(Dimension dimension) {
+            Point point = this.hostLabel.getLocation();
+            
+            this.hostLabel.setBounds(point.x + dimension.width, point.y + dimension.height, this.hostLabel.getWidth(), this.hostLabel.getHeight());
+        }
+        
+        public void updateDeletion(BaseBlock block) {}
+        
+        
+        
+        public void addVariableAssignmentErrors(String errorToAdd) {
+            this.variableAssignmentErrors += errorToAdd + "\n";
+        }
+        
+        public void clearVariableAssignmentErrors() {
+            this.variableAssignmentErrors = "";
+        }
+        
+        public String retreiveVariableAssignmentErrors() {
+            return this.variableAssignmentErrors;
+        }
+        
+        
+        
+        
+        public String getName() {
+            return this.name;
+        }
+        
+        public void setName(String name) {
+            this.name = name;
+        }
+        
+        
+        
+        
 	public void execute(Robot robot) {
-            if (this.instructions != null) {
-		for (BaseBlock point : this.instructions) {
-			point.execute(robot);
-		}
-            }
+            // nothing here (global variable declarations are already added via gui file to system lookup during simulation).
+//            if (this.instructions != null) {
+//		for (BaseBlock point : this.instructions) {
+//			point.execute(robot);
+//		}
+//            }
+//            NewJPanel.getDeclaredVariables(this);
 	}
 	
 	public String stringFormat() {
-            String rawCumulation = "";
-                
-            if (this.instructions != null) {
-                for (BaseBlock point : this.instructions) {
-                        rawCumulation += point.stringFormat();
-                }
+//            String rawCumulation = "";
+            
+            switch (this.dataType) {
+                case VariableType.UNKNOWN:
+                    return "";
+                case VariableType.STRING:
+                    return "String " + this.name + " = " + this.data + ";\n";
+                case VariableType.BOOLEAN:
+                    return "boolean " + this.name + " = " + String.valueOf(this.data) + ";\n";
+                case VariableType.INTEGER:
+                    return "int " + this.name + " = " + String.valueOf(this.data) + ";\n";
             }
-
-            return rawCumulation;
+            
+//            if (this.dataType == VariableType.UNKNOWN) {
+//                return "";
+//            } else if (this.dataType == ) {
+//                
+//            }
+                
+//            if (this.instructions != null) {
+//                for (BaseBlock point : this.instructions) {
+//                        rawCumulation += point.stringFormat();
+//                }
+//            }
+             throw new IllegalArgumentException("Variable Error");
+//            return rawCumulation;
 	}
 }
 

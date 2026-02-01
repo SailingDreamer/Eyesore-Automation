@@ -68,9 +68,9 @@ public class BlockTypePoint extends BaseBlock implements Serializable {
                 return "";
             } else {
 		return "MouseKeyboardHelper.typeString(" 
-		     + "robot, "
+		     + "robot,\""
 		     + typeInfo
-		     + ");\n";
+		     + "\");\n";
             }
 	}
 }

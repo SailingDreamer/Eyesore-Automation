@@ -14,11 +14,13 @@ import javax.swing.JLabel;
  * @author nathan
  */
 public class Project implements Serializable {
+    private String projectPath;
     private List<JLabel> labelList;
     private List<BaseBlock> blockList;
     private List<String> nameList;
     
-    public Project(List<JLabel> labelList, List<BaseBlock> blockList, List<String> nameList) {
+    public Project(String path, List<JLabel> labelList, List<BaseBlock> blockList, List<String> nameList) {
+        this.projectPath = path;
         this.labelList = labelList;
         this.blockList = blockList;
         this.nameList = nameList;
@@ -36,6 +38,10 @@ public class Project implements Serializable {
         this.nameList = nameList;
     }
     
+    public String getProjectPath() {
+        return this.projectPath;
+    }
+    
     public List<JLabel> getLabelList() {
         return this.labelList;
     }
@@ -48,7 +54,7 @@ public class Project implements Serializable {
        return this.nameList;
     }
     
-    
-    
-    
+    public void setProjectPath(String name) {
+        this.projectPath = name;
+    }
 }

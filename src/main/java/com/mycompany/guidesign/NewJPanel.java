@@ -11,6 +11,8 @@ import javax.swing.*;
 import com.mycompany.guidesign.blocks.*;
 import com.mycompany.guidesign.enums.*;
 import com.mycompany.guidesign.helpers.*;
+import com.mycompany.guidesign.variables.VariableAssignment;
+import com.mycompany.guidesign.variables.VariableDeclaration;
 import java.awt.Point;
 import java.awt.Robot;
 import java.awt.AWTException;
@@ -20,6 +22,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Insets;
+import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -28,7 +31,11 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.PrintWriter;
+import java.io.Serializable;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import javax.swing.border.Border;
+import javax.swing.event.ListSelectionListener;
 
 /**
  *
@@ -66,16 +73,36 @@ public class NewJPanel extends javax.swing.JPanel {
     int labelWidth;
     int labelHeight;
     
-    List<BaseBlock> currentBlocks;
+    public static List<BaseBlock> currentBlocks;
+    
     List<String> currentBlocksNames;
     List<JLabel> currentBlockLabels;
+    
     DefaultListModel<String> listModelInstruction;
     DefaultListModel<String> listModelOperation;
+    
+    //scope variables
+    
+    //UPDATE PERMS
+//    public static List<BaseBlock> currentBlockVariables;
+    
+//    public List<JLabel> listVariableLabels;
+    public DefaultListModel<String> listModelVariable;
+    
+    //embedded in-declaration list
+    public DefaultListModel<String> embeddedVariableList;
     
     //to be removed later - static thread jnativelistener instance because unregistering doesn't work yet
     
     public static MouseHook mouseHook;
     public static KeyboardHook keyboardHook;
+    
+    
+    
+    
+    public String saveAndReloadPath;
+    
+    private String settingFileName;
 
     public NewJPanel() {
         initComponents();
@@ -92,8 +119,7 @@ public class NewJPanel extends javax.swing.JPanel {
         
         
         // custom changes end
-      
-        
+                
         //thread
         
         this.isSimulationThreadRunning = false;
@@ -111,12 +137,30 @@ public class NewJPanel extends javax.swing.JPanel {
         }
                 
         this.indexOfCurrentLabel = 0;
-        this.currentBlocks = new ArrayList<BaseBlock>();
+        currentBlocks = new ArrayList<BaseBlock>();
         this.currentBlocksNames = new ArrayList<String>();
         this.currentBlockLabels = new ArrayList<JLabel>();
-//        initializeMainStartingBlock();
+        
+//        currentBlockVariables = new ArrayList<BaseBlock>();
+        
+//        listVariables = new ArrayList<VariableDeclaration>();
+//        this.listVariableLabels = new ArrayList<JLabel>();
+//        initializeMainStartingBlo
+                
         initializeLists();
         update();
+        
+        
+        //custom settings
+        
+        this.settingFileName = "settings.ser";
+        this.saveAndReloadPath = "";
+        
+        try {
+            initializeSettingsAndProject();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public void initializeMainStartingBlock() {
@@ -126,6 +170,8 @@ public class NewJPanel extends javax.swing.JPanel {
     public void initializeLists() {
         this.listModelInstruction = new DefaultListModel<>();
         this.listModelOperation = new DefaultListModel<>();
+        this.listModelVariable = new DefaultListModel<>();
+        this.embeddedVariableList = new DefaultListModel<>();
 
         this.listModelInstruction.addElement("Basic Operation");
         this.listModelInstruction.addElement("Block Wait");
@@ -133,11 +179,26 @@ public class NewJPanel extends javax.swing.JPanel {
         this.listModelInstruction.addElement("Block Type");
 
         this.listModelOperation.addElement("If Statement");
+        this.listModelOperation.addElement("While Statement");
+        
+        this.listModelOperation.addElement("Function Declaration");
+        this.listModelOperation.addElement("Function Call");
+        
+        this.listModelVariable.addElement("Variable Declaration");
+        this.listModelVariable.addElement("Variable Assignment");
+
+        
+        //seperate in-declaration list
+        
+        this.embeddedVariableList.addElement("Integer");
+        this.embeddedVariableList.addElement("Boolean");
+        this.embeddedVariableList.addElement("String");
     }
 
     public void update() {
         validInstructionList.setModel(this.listModelInstruction);
         validOperationList.setModel(this.listModelOperation);
+        validVariableList.setModel(this.listModelVariable);
 
     }
 
@@ -156,11 +217,33 @@ public class NewJPanel extends javax.swing.JPanel {
                 outputTextClickAndTypeInterruptInfoTextPlane.setText("");
                 currentElementOutput.setText("");
             } else {
-                BaseBlock block = this.currentBlocks.get(this.indexOfCurrentLabel);
+//                BaseBlock block = this.currentBlocks.get(this.indexOfCurrentLabel);
 
+//                BaseBlock block = null;
+//
+//                if (this.indexOfCurrentLabel < currentBlocks.size()) {
+//                    // if it is a operatior or instruction block
+//                    block = this.currentBlocks.get(this.indexOfCurrentLabel);
+//                    
+//                    outputTextClickAndTypeInterruptInfoTextPlane.setText(block.stringFormat());
+//                    currentElementOutput.setText(this.currentBlocksNames.get(this.indexOfCurrentLabel));
+//
+//                    currentElementTypeOutput.setText(block.getClass().getSimpleName());
+//                } else {
+//                    // if it is a variable block
+//                    block = this.currentBlockVariables.get(this.indexOfCurrentLabel-currentBlocks.size());
+//                    
+//                    outputTextClickAndTypeInterruptInfoTextPlane.setText(block.stringFormat());
+//                    currentElementOutput.setText(this.currentBlocksNames.get(this.indexOfCurrentLabel));
+//
+//                    currentElementTypeOutput.setText(block.getClass().getSimpleName());
+//                }
+
+                BaseBlock block = currentBlocks.get(this.indexOfCurrentLabel);
+                    
                 outputTextClickAndTypeInterruptInfoTextPlane.setText(block.stringFormat());
                 currentElementOutput.setText(this.currentBlocksNames.get(this.indexOfCurrentLabel));
-                
+
                 currentElementTypeOutput.setText(block.getClass().getSimpleName());
             }
         }
@@ -179,8 +262,8 @@ public class NewJPanel extends javax.swing.JPanel {
             this.currentBlockLabels.get(this.indexOfCurrentLabel).setBorder(border);
         }
         
-//        for (int )
-        
+        mainBlockPanel.revalidate();
+        mainBlockPanel.repaint();
     }
 
     /**
@@ -225,6 +308,9 @@ public class NewJPanel extends javax.swing.JPanel {
         saveProjectNameTextField = new javax.swing.JTextField();
         stopSimulationButton = new javax.swing.JButton();
         simulateCurrentPathwayButton = new javax.swing.JButton();
+        addVariableButton = new javax.swing.JButton();
+        jScrollPane4 = new javax.swing.JScrollPane();
+        validVariableList = new javax.swing.JList<>();
 
         menu1.setLabel("File");
         menuBar1.add(menu1);
@@ -326,12 +412,23 @@ public class NewJPanel extends javax.swing.JPanel {
         saveProjectButton.addActionListener(this::saveProjectButtonActionPerformed);
 
         saveProjectNameTextField.setText("project name");
+        saveProjectNameTextField.addActionListener(this::saveProjectNameTextFieldActionPerformed);
 
         stopSimulationButton.setText("Stop Simulation");
         stopSimulationButton.addActionListener(this::stopSimulationButtonActionPerformed);
 
         simulateCurrentPathwayButton.setText("Simulate Selected Block");
         simulateCurrentPathwayButton.addActionListener(this::simulateCurrentPathwayButtonActionPerformed);
+
+        addVariableButton.setText("Add Variable");
+        addVariableButton.addActionListener(this::addVariableButtonActionPerformed);
+
+        validVariableList.setModel(new javax.swing.AbstractListModel<String>() {
+            String[] strings = { "Item 1", "Item 2", "Item 3", "Item 4", "Item 5" };
+            public int getSize() { return strings.length; }
+            public String getElementAt(int i) { return strings[i]; }
+        });
+        jScrollPane4.setViewportView(validVariableList);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
@@ -357,19 +454,6 @@ public class NewJPanel extends javax.swing.JPanel {
                                 .addComponent(jLabel1)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                 .addComponent(currentElementOutput))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                                    .addComponent(jScrollPane2, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                    .addComponent(addOperatorButton))
-                                .addGap(24, 24, 24)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(addInstructionButton)
-                                    .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(removeBlock)
-                                    .addComponent(operationOrInstructionNameField, javax.swing.GroupLayout.PREFERRED_SIZE, 108, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                    .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 192, javax.swing.GroupLayout.PREFERRED_SIZE)))
                             .addComponent(jScrollPane3, javax.swing.GroupLayout.PREFERRED_SIZE, 374, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addGroup(layout.createSequentialGroup()
                                 .addComponent(jLabel2)
@@ -378,7 +462,30 @@ public class NewJPanel extends javax.swing.JPanel {
                             .addGroup(layout.createSequentialGroup()
                                 .addComponent(simulateCurrentPathwayButton)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(stopSimulationButton))))
+                                .addComponent(stopSimulationButton))
+                            .addGroup(layout.createSequentialGroup()
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                                    .addComponent(jScrollPane2, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                    .addComponent(addOperatorButton))
+                                .addGap(24, 24, 24)
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addComponent(addInstructionButton)
+                                    .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                                .addGap(12, 12, 12)
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addGroup(layout.createSequentialGroup()
+                                        .addComponent(addVariableButton)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                        .addComponent(operationOrInstructionNameField, javax.swing.GroupLayout.PREFERRED_SIZE, 108, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addGap(66, 66, 66))
+                                    .addGroup(layout.createSequentialGroup()
+                                        .addComponent(jScrollPane4, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addGap(82, 82, 82)
+                                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                            .addGroup(layout.createSequentialGroup()
+                                                .addGap(39, 39, 39)
+                                                .addComponent(removeBlock))
+                                            .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 192, javax.swing.GroupLayout.PREFERRED_SIZE)))))))
                     .addGroup(layout.createSequentialGroup()
                         .addContainerGap()
                         .addComponent(jLabel3))
@@ -389,9 +496,8 @@ public class NewJPanel extends javax.swing.JPanel {
                         .addComponent(saveProjectButton)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addComponent(saveProjectNameTextField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addGap(76, 76, 76)
                 .addComponent(filler1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(138, Short.MAX_VALUE))
+                .addContainerGap(53, Short.MAX_VALUE))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -411,17 +517,19 @@ public class NewJPanel extends javax.swing.JPanel {
                                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                                     .addComponent(addOperatorButton)
                                     .addComponent(addInstructionButton)
-                                    .addComponent(operationOrInstructionNameField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addGap(18, 18, 18)
+                                    .addComponent(operationOrInstructionNameField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                    .addComponent(addVariableButton))
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                                     .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                                     .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                                     .addGroup(layout.createSequentialGroup()
                                         .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 10, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addGap(14, 14, 14)
-                                        .addComponent(removeBlock)))
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                                        .addComponent(removeBlock))
+                                    .addComponent(jScrollPane4, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                                 .addGap(18, 18, 18)
-                                .addComponent(jScrollPane3, javax.swing.GroupLayout.DEFAULT_SIZE, 52, Short.MAX_VALUE)
+                                .addComponent(jScrollPane3)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                                     .addComponent(jLabel1)
@@ -438,7 +546,7 @@ public class NewJPanel extends javax.swing.JPanel {
                                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                                     .addComponent(stopSimulationButton)
                                     .addComponent(simulateCurrentPathwayButton))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 137, Short.MAX_VALUE))
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                             .addGroup(layout.createSequentialGroup()
                                 .addComponent(mainBlockPanel, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
@@ -477,7 +585,7 @@ public class NewJPanel extends javax.swing.JPanel {
     
     
     public BaseBlock getCurrentBlock() {
-        return this.currentBlocks.get(this.indexOfCurrentLabel);
+        return currentBlocks.get(this.indexOfCurrentLabel);
     }
     
     public JLabel getCurrentBlockLabel() {
@@ -583,7 +691,18 @@ public class NewJPanel extends javax.swing.JPanel {
 //            ImageIcon icon = new ImageIcon("/com/mycompany/Images/OperatorImage.png");
             //jLabel4.setIcon(new javax.swing.ImageIcon(getClass().getResource("/com/mycompany/Images/InstructionImage.png"))); 
 //            ImageIcon icon = new ImageIcon(getClass().getResource("src/main/java/com/mycompany/Images/OperationImage.png"));
-            ImageIcon icon = new ImageIcon("Resources/Images/OperationImage.png");
+
+
+
+            //to be removed later:
+            ImageIcon icon = null;
+            if (selectedValue.equals("Function Call") || selectedValue.equals("Function Declaration")) {
+                icon = new ImageIcon("Resources/Images/FunctionImage.png");
+            } else {
+                icon = new ImageIcon("Resources/Images/OperationImage.png");
+            }
+            
+            
             JLabel addedLabel = new JLabel(operationOrInstructionNameField.getText(), icon, SwingConstants.CENTER);
             
 //            Border border = BorderFactory.createLineBorder(Color.GRAY, 1);
@@ -600,7 +719,8 @@ public class NewJPanel extends javax.swing.JPanel {
             switch (selectedValue) {
                 case "If Statement":
                     //internal block representation
-                    this.currentBlocks.add(new BlockIf());
+                    currentBlocks.add(new BlockIf());
+                    
                     
                     //two buttons representing the false and true values for if statement output
                     addedLabel.setLayout(new BorderLayout());
@@ -625,7 +745,7 @@ public class NewJPanel extends javax.swing.JPanel {
                     
                     // Set the button click operations
                     
-                    changeTrueChannel.addActionListener(e -> {
+                    changeTrueChannel.addActionListener(  e -> {
                         if (this.isAttributeButtonSelectionThreadRunning) {
                             setAdvice("Do not select another connection button after the first");
                             render();
@@ -649,7 +769,7 @@ public class NewJPanel extends javax.swing.JPanel {
                         this.isAttributeButtonSelectionThreadRunning = true;
                     });
                     
-                    changeFalseChannel.addActionListener(e -> {
+                    changeFalseChannel.addActionListener(  e -> {
                         if (this.isAttributeButtonSelectionThreadRunning) {
                             setAdvice("Do not select another connection button after the first");
                             render();
@@ -682,10 +802,278 @@ public class NewJPanel extends javax.swing.JPanel {
 //                    this.errorMessage = "No type selected";
 //                    render();
 //                    return;
+                case "While Statement":
+                    //internal block representation
+                    currentBlocks.add(new BlockWhile());
+                    
+                    
+                    //two buttons representing the false and true values for if statement output
+                    addedLabel.setLayout(new BorderLayout());
+                    
+                    JPanel mainPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+                    
+                    JButton addNewConnectionButton = new JButton("Add connection");
+                    JTextField logicField = new JTextField("logic");
+                    
+                    //resize the font
+                    resizeFont(addNewConnectionButton,  4);
+                    
+                    //increase the internal textblock button margins
+                    addNewConnectionButton.setMargin(new Insets(3, 3, 3, 3));
+                    logicField.setMargin(new Insets(3, 3, 3, 3));
+                    
+                    addNewConnectionButton.setPreferredSize(new Dimension(50, 20));
+                    logicField.setPreferredSize(new Dimension(50, 20));
+
+                    mainPanel.setOpaque(false);
+                    
+                    // Set the button click operations
+                    
+                    addNewConnectionButton.addActionListener( e -> {
+                        if (this.isAttributeButtonSelectionThreadRunning) {
+                            setAdvice("Do not select another connection button after the first");
+                            render();
+                            return;
+                        }
+                        
+                        this.currentMouseLabel = (JLabel) ((JPanel) ((JButton) e.getSource()).getParent()).getParent();
+                        this.indexOfCurrentLabel = this.currentBlockLabels.indexOf(this.currentMouseLabel);
+                        
+                        this.adviceMessage = "Select blocks to attach to this while loop";
+                        
+                        
+                        MemberSelectionWhileBlock operation = new MemberSelectionWhileBlock();
+                        Thread thread = new Thread(operation);
+                        thread.start();
+                        
+                        this.isAttributeButtonSelectionThreadRunning = true;
+                    });
+                    
+                    logicField.addActionListener( e -> {
+//                        if (this.isAttributeButtonSelectionThreadRunning) {
+//                            setAdvice("Do not select another connection button after the first");
+//                            render();
+//                            return;
+//                        }
+//                        
+//                        System.out.println("buttonclicked2");
+//                        
+//                        this.currentMouseLabel = (JLabel) ((JPanel) ((JButton) e.getSource()).getParent()).getParent();
+//                        this.indexOfCurrentLabel = this.currentBlockLabels.indexOf(this.currentMouseLabel);
+//                        
+//                        this.adviceMessage = "Please select a block to be activated if the IfBlock condition is true";
+//                        
+//                        MemberSelectionIfBlock operationFalse = new MemberSelectionIfBlock(false);
+//                        Thread threadFalse = new Thread(operationFalse);
+//                        threadFalse.start();
+//                        
+//                        this.isAttributeButtonSelectionThreadRunning = true;
+                        
+                        for (BaseBlock block : currentBlocks) {
+                            if (block instanceof BlockWhile) {
+                                //check if the block is a while block and has the same label associated with our whileblock
+                                BlockWhile whileBlock = (BlockWhile) block;
+                                
+                                if ( whileBlock.getJLabel().equals( ((JPanel) ((JTextField) e.getSource()).getParent()).getParent()) ) {
+                                    whileBlock.setRawOperation(((JTextField) e.getSource()).getText());
+                                }
+                            }
+                        }
+//                        (JLabel) ((JPanel) ((JTextField) e.getSource()).getParent()).getParent()
+                    });
+                    
+                    //final configuration parent/child additions
+                    mainPanel.add(addNewConnectionButton);
+                    mainPanel.add(logicField);
+                    
+                    addedLabel.add(mainPanel, BorderLayout.SOUTH);
+                    
+                    render();
+                    break;
+                    
+                    
+                
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                case "Function Declaration":
+                    
+                    //internal block representation
+                    currentBlocks.add(new FunctionDeclaration());
+                    
+                    
+                    //two buttons representing the false and true values for if statement output
+                    addedLabel.setLayout(new BorderLayout());
+                    
+                    JPanel mainFunctionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+                    
+                    JButton addNewConnectorToFunction = new JButton("Add connection");
+                    JTextField nameField = new JTextField("name");
+                    
+                    //resize the font
+                    resizeFont(addNewConnectorToFunction,  4);
+                    
+                    //increase the internal textblock button margins
+                    addNewConnectorToFunction.setMargin(new Insets(3, 3, 3, 3));
+                    nameField.setMargin(new Insets(3, 3, 3, 3));
+                    
+                    addNewConnectorToFunction.setPreferredSize(new Dimension(50, 20));
+                    nameField.setPreferredSize(new Dimension(50, 20));
+
+                    mainFunctionPanel.setOpaque(false);
+                    
+                    // Set the button click operations
+                    
+                    addNewConnectorToFunction.addActionListener( e -> {
+                        if (this.isAttributeButtonSelectionThreadRunning) {
+                            setAdvice("Do not select another connection button after the first");
+                            render();
+                            return;
+                        }
+                        
+                        this.currentMouseLabel = (JLabel) ((JPanel) ((JButton) e.getSource()).getParent()).getParent();
+                        this.indexOfCurrentLabel = this.currentBlockLabels.indexOf(this.currentMouseLabel);
+                        
+                        this.adviceMessage = "Select block to attach to this function declaration";
+                        
+                        
+                        MemberSelectionFunctionDeclarationBlock operation = new MemberSelectionFunctionDeclarationBlock();
+                        Thread thread = new Thread(operation);
+                        thread.start();
+                        
+                        this.isAttributeButtonSelectionThreadRunning = true;
+                    });
+                    
+                    nameField.addActionListener( e -> {
+//                        if (this.isAttributeButtonSelectionThreadRunning) {
+//                            setAdvice("Do not select another connection button after the first");
+//                            render();
+//                            return;
+//                        }
+//                        
+//                        System.out.println("buttonclicked2");
+//                        
+//                        this.currentMouseLabel = (JLabel) ((JPanel) ((JButton) e.getSource()).getParent()).getParent();
+//                        this.indexOfCurrentLabel = this.currentBlockLabels.indexOf(this.currentMouseLabel);
+//                        
+//                        this.adviceMessage = "Please select a block to be activated if the IfBlock condition is true";
+//                        
+//                        MemberSelectionIfBlock operationFalse = new MemberSelectionIfBlock(false);
+//                        Thread threadFalse = new Thread(operationFalse);
+//                        threadFalse.start();
+//                        
+//                        this.isAttributeButtonSelectionThreadRunning = true;
+                        JLabel sourceLabel = (JLabel) ((JPanel) ((JTextField) e.getSource()).getParent()).getParent();
+                        
+                        for (FunctionDeclaration declaration : getDeclaredFunctions()) {
+                            if (declaration.getJLabel().equals(sourceLabel)) {
+                                System.out.println("UPDATED INTERNAL FUNCTION NAME");
+                                declaration.setFunctionName(((JTextField) e.getSource()).getText());
+                            }
+                        }
+                    });
+                    
+                    //final configuration parent/child additions
+                    mainFunctionPanel.add(addNewConnectorToFunction);
+                    mainFunctionPanel.add(nameField);
+                    
+                    addedLabel.add(mainFunctionPanel, BorderLayout.SOUTH);
+                    
+                    render();
+                    break;
+                    
+                    
+                case "Function Call":
+                    
+                    //internal block representation
+                    currentBlocks.add(new FunctionCall());
+                    
+                    
+                    //two buttons representing the false and true values for if statement output
+                    addedLabel.setLayout(new BorderLayout());
+                    
+                    JPanel mainCallPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+                    
+                    JTextField nameCallField = new JTextField("name");
+                    
+                    //resize the font
+//                    resizeFont(addNewConnectorToFunction,  4);
+                    
+                    //increase the internal textblock button margins
+//                    addNewConnectorToFunction.setMargin(new Insets(3, 3, 3, 3));
+                    nameCallField.setMargin(new Insets(3, 3, 3, 3));
+                    
+//                    addNewConnectorToFunction.setPreferredSize(new Dimension(50, 20));
+                    nameCallField.setPreferredSize(new Dimension(50, 20));
+
+                    mainCallPanel.setOpaque(false);
+                    
+                    // Set the button click operations
+                    
+                    nameCallField.addActionListener( e -> {
+//                        if (this.isAttributeButtonSelectionThreadRunning) {
+//                            setAdvice("Do not select another connection button after the first");
+//                            render();
+//                            return;
+//                        }
+//                        
+//                        System.out.println("buttonclicked2");
+//                        
+//                        this.currentMouseLabel = (JLabel) ((JPanel) ((JButton) e.getSource()).getParent()).getParent();
+//                        this.indexOfCurrentLabel = this.currentBlockLabels.indexOf(this.currentMouseLabel);
+//                        
+//                        this.adviceMessage = "Please select a block to be activated if the IfBlock condition is true";
+//                        
+//                        MemberSelectionIfBlock operationFalse = new MemberSelectionIfBlock(false);
+//                        Thread threadFalse = new Thread(operationFalse);
+//                        threadFalse.start();
+//                        
+//                        this.isAttributeButtonSelectionThreadRunning = true;
+                        JLabel sourceLabel = (JLabel) ((JPanel) ((JTextField) e.getSource()).getParent()).getParent();
+                        
+                        boolean didUpdate = false;
+                        
+                        for (FunctionCall call : getFunctionCalls()) {
+                            
+                            if (call.getJLabel().equals(sourceLabel)) {
+                                
+                                for (FunctionDeclaration declaration : getDeclaredFunctions()) {
+                                    if (declaration.getFunctionName().equals( ((JTextField) e.getSource()).getText() ) ) {
+                                        didUpdate = true;
+                                        System.out.println("UPDATED FUNCTION CALL REFERENCE");
+                                        call.setAssignedDeclaration(declaration);
+                                    }
+                                }
+                            }
+                        }
+                        
+                        if (didUpdate) {
+                            this.errorMessage = "";
+                            setAdvice("Function declaration found and function call reference updated accordingly.");
+                        } else {
+                            this.errorMessage = "";
+                            setAdvice("Function declaration not found for this name.");
+                        }
+                        render();
+                    });
+                    
+                    //final configuration parent/child additions
+                    mainCallPanel.add(nameCallField);
+                    
+                    addedLabel.add(mainCallPanel, BorderLayout.SOUTH);
+                    
+                    render();
+                    break;
             }
             
+            
+            
             //put the label on our linked logic blocks
-            this.currentBlocks.getLast().setJLabel(addedLabel);
+            currentBlocks.getLast().setJLabel(addedLabel);
             
             //add the labels to the labels list
             this.currentBlockLabels.add(addedLabel);
@@ -697,11 +1085,109 @@ public class NewJPanel extends javax.swing.JPanel {
             addedLabel.setBounds(0, 0, this.labelWidth, this.labelHeight);
             
             //switch current displayed element to current
-            this.indexOfCurrentLabel = this.currentBlocks.size()-1;
+            this.indexOfCurrentLabel = currentBlocks.size()-1;
             render();
         }
     }//GEN-LAST:event_addOperatorButtonActionPerformed
     
+    private class MemberSelectionFunctionDeclarationBlock implements Runnable {
+        
+        @Override
+        public void run() {
+            FunctionDeclaration currentSelectedBlockFunction = (FunctionDeclaration) getCurrentBlock();
+            JLabel currentSelectedLabel = getCurrentBlockLabel();
+            
+            //initially removing the set variables
+            clearAllCurrentDataAndRender();
+
+            //waiting for new 'other' selection
+            while (getCurrentBlockIndex() == -1) {
+                try {
+                    Thread.sleep(10);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+
+            BaseBlock followingSelectedBlock = getCurrentBlock();
+//                JLabel followingBlockLabel = getCurrentBlockLabel();
+            
+            //update the function declaration and the newly selected child positions
+            allignToCurrentMouse(currentSelectedLabel, getCurrentBlockLabel(), new Dimension(0, 120));
+
+            //logic ordering update in the operation's list based on the proximity to neighboring jlabels
+            //this also updates the width spacing and all other measures
+            currentSelectedBlockFunction.setFollowingBlock(followingSelectedBlock);
+
+
+            //graphical update
+
+//                List<BaseBlock> blocksInOperation = currentSelectedBlockOperation.getStorageArray();
+
+            //total width
+                
+                        
+            System.out.println("ending");
+            render();
+            
+            setAttributeSelectionThreadIsRunningToFalse();
+
+        }
+    }
+    
+    private class MemberSelectionWhileBlock implements Runnable {
+        
+//        private boolean isTheIfTrueSide;
+//        
+//        public MemberSelectionIfBlock(boolean isTheIfTrueSide) {
+//            this.isTheIfTrueSide = isTheIfTrueSide;
+//        }
+        
+        @Override
+        public void run() {
+//            BlockIf currentSelectedBlockIf = (BlockIf) getCurrentBlock();
+//            JLabel currentSelectedLabel = getCurrentBlockLabel();
+            BlockWhile currentSelectedBlockOperation = (BlockWhile) getCurrentBlock();
+            JLabel currentSelectedLabel = getCurrentBlockLabel();
+//            BlockIf currentSelectedBlockIf = (BlockIf) currentBlocks.get(this.currentBlockIndex);
+//            JLabel currentSelectedLabel = (JLabel) currentBlockLabels.get(this.currentBlockIndex);
+            
+//            if (currentSelectedBlock instanceof BlockIf) {
+                //initially removing the set variables
+                clearAllCurrentDataAndRender();
+
+                //waiting for new 'other' selection
+                while (getCurrentBlockIndex() == -1) {
+                    try {
+                        Thread.sleep(10);
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }
+                
+                BaseBlock followingSelectedBlock = getCurrentBlock();
+//                JLabel followingBlockLabel = getCurrentBlockLabel();
+                
+                
+                //logic ordering update in the operation's list based on the proximity to neighboring jlabels
+                //this also updates the width spacing and all other measures
+                currentSelectedBlockOperation.addOtherBlock(followingSelectedBlock);
+                
+                //graphical update
+                
+//                List<BaseBlock> blocksInOperation = currentSelectedBlockOperation.getStorageArray();
+                
+                //total width
+                
+                        
+            System.out.println("ending");
+            render();
+            
+            setAttributeSelectionThreadIsRunningToFalse();
+
+        }
+    }
+        
     private class MemberSelectionWaitBlock implements Runnable {
         
 //        private boolean isTheIfTrueSide;
@@ -802,6 +1288,7 @@ public class NewJPanel extends javax.swing.JPanel {
         }
     }
     
+    
 //    public void relocateOperationOffshoots() {
 //        
 //    }
@@ -847,7 +1334,7 @@ public class NewJPanel extends javax.swing.JPanel {
 //                    
                     //resize the font
                     
-                    button.addActionListener(e -> {
+                    button.addActionListener( e -> {
                         if (this.isAttributeButtonSelectionThreadRunning) {
                             setAdvice("Do not select another connection button after the first");
                             render();
@@ -884,16 +1371,16 @@ public class NewJPanel extends javax.swing.JPanel {
                     
                     addedLabel.add(buttonPanel, BorderLayout.SOUTH);
                     
-                    this.currentBlocks.add(new BlockOperation());
+                    currentBlocks.add(new BlockOperation());
                     
                     render();
                     
                     break;
                 case "Block Point":
-                    this.currentBlocks.add(new BlockInfoPoint());
+                    currentBlocks.add(new BlockInfoPoint());
                     break;
                 case "Block Type":
-                    this.currentBlocks.add(new BlockTypePoint());
+                    currentBlocks.add(new BlockTypePoint());
                     break;
                 case "Block Wait":
                         
@@ -907,7 +1394,7 @@ public class NewJPanel extends javax.swing.JPanel {
 //                    
                     //resize the font
                     
-                    field.addActionListener(e -> {
+                    field.addActionListener( e -> {
                         
 //                        if (field.getText())
                         this.currentMouseLabel = (JLabel) ((JPanel) ((JTextField) e.getSource()).getParent()).getParent();
@@ -918,7 +1405,7 @@ public class NewJPanel extends javax.swing.JPanel {
                         ((BlockWait) getCurrentBlock()).setDelay(Integer.parseInt(((JTextField) e.getSource()).getText()));
                     });
                     
-                    buttonWait.addActionListener(e -> {
+                    buttonWait.addActionListener( e -> {
                         if (this.isAttributeButtonSelectionThreadRunning) {
                             setAdvice("Do not select another connection button after the first");
                             render();
@@ -958,7 +1445,7 @@ public class NewJPanel extends javax.swing.JPanel {
                     
                     addedLabel.add(buttonPanelWait, BorderLayout.SOUTH);
                     
-                    this.currentBlocks.add(new BlockWait());
+                    currentBlocks.add(new BlockWait());
                     break;
 //                default:
 //                    this.errorMessage = "No type selected";
@@ -967,7 +1454,7 @@ public class NewJPanel extends javax.swing.JPanel {
             }
             
             //put the label on our linked logic blocks
-            this.currentBlocks.getLast().setJLabel(addedLabel);
+            currentBlocks.getLast().setJLabel(addedLabel);
             
             //add the labels to the labels list
             this.currentBlockLabels.add(addedLabel);
@@ -980,7 +1467,7 @@ public class NewJPanel extends javax.swing.JPanel {
             addedLabel.setBounds(0, 0, this.labelWidth, this.labelHeight);
             
             //switch current displayed element to current
-            this.indexOfCurrentLabel = this.currentBlocks.size()-1;
+            this.indexOfCurrentLabel = currentBlocks.size()-1;
             render();
         }
     }//GEN-LAST:event_addInstructionButtonActionPerformed
@@ -988,7 +1475,19 @@ public class NewJPanel extends javax.swing.JPanel {
     private void startRecordingButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_startRecordingButtonActionPerformed
         // TODO add your handling code here:
         if (this.indexOfCurrentLabel != -1) {
-            BaseBlock selectedBlock = this.currentBlocks.get(this.indexOfCurrentLabel);
+            BaseBlock selectedBlock = currentBlocks.get(this.indexOfCurrentLabel);
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
             
             if (selectedBlock instanceof BlockIf) {
                 this.adviceMessage = "Please click a point on the screen; the location and RGB value will be saved for the conditional.";
@@ -1003,7 +1502,39 @@ public class NewJPanel extends javax.swing.JPanel {
             } else if (selectedBlock instanceof BlockWait) {
                 this.adviceMessage = "You are not to record wait blocks; please enter the delay time (in ms) into the block's textfield.";
                 return;
+            } else if (selectedBlock instanceof VariableAssignment) {
+                this.adviceMessage = "There is no recording system availible for Variable Assignment datatypes.";
+                //we don't want active change for the VariableAssignment, so we return early
+                return;
+            } else if (selectedBlock instanceof VariableDeclaration) {
+                this.adviceMessage = "There is no recording system availible for Variable Declaration datatypes.";
+                //we don't want active change for the VariableDeclaration, so we return early
+                return;
+            } else if (selectedBlock instanceof BlockWhile) {
+                this.adviceMessage = "There is no recording system availible for Block While datatypes.";
+                //we don't want active change for the BlockWhile, so we return early
+                return;
+            } else if (selectedBlock instanceof FunctionDeclaration) {
+                this.adviceMessage = "There is no recording system availible for FunctionDeclaration datatypes.";
+                //we don't want active change for the FunctionDeclaration, so we return early
+                return;
+            } else if (selectedBlock instanceof FunctionCall) {
+                this.adviceMessage = "There is no recording system availible for FunctionAssignment datatypes.";
+                //we don't want active change for the FunctionAssignment, so we return early
+                return;
             }
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
             
             render();
             
@@ -1056,7 +1587,38 @@ public class NewJPanel extends javax.swing.JPanel {
     //            this.currentMouseLabel.setBounds(xCoor + xDelta, yCoor + yDelta, this.labelWidth, this.labelHeight);
 
                 //get the logic block and move relative dimension
-                this.currentBlocks.get(this.indexOfCurrentLabel).moveRelativeToCurr(new Dimension(xDelta, yDelta));
+                
+                // if index size in the labels list is larger than the current blocks, we know it is a variable block
+                
+                
+                
+                
+                
+                
+                
+                
+                
+//                if (this.indexOfCurrentLabel < currentBlocks.size()) {
+//                    this.currentBlocks.get(this.indexOfCurrentLabel).moveRelativeToCurr(new Dimension(xDelta, yDelta));
+//                } else {
+//                    currentBlockVariables.get(this.indexOfCurrentLabel - currentBlocks.size()).moveRelativeToCurr(new Dimension(xDelta, yDelta));
+//                }
+
+                currentBlocks.get(this.indexOfCurrentLabel).moveRelativeToCurr(new Dimension(xDelta, yDelta));
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                
 
 //                this.prevX = xRaw;
 //                this.prevY = yRaw;
@@ -1153,7 +1715,7 @@ public class NewJPanel extends javax.swing.JPanel {
         // TODO add your handling code here:
         if (this.indexOfCurrentLabel != -1) {
             
-            for (BaseBlock block : this.currentBlocks) {
+            for (BaseBlock block : currentBlocks) {
                 block.updateDeletion(getCurrentBlock());
             }
             
@@ -1163,8 +1725,8 @@ public class NewJPanel extends javax.swing.JPanel {
 //            this.mainBlockPanel.remove(this.currentMouseLabel);
 //            }
             this.currentBlockLabels.remove(this.indexOfCurrentLabel);
-            this.currentBlocks.remove(this.indexOfCurrentLabel);
-            this.currentBlocksNames.remove(this.indexOfCurrentLabel);
+            currentBlocks.remove(this.indexOfCurrentLabel);
+            currentBlocksNames.remove(this.indexOfCurrentLabel);
             
             this.currentMouseLabel = null;
             this.mainBlockPanel.repaint();
@@ -1194,9 +1756,24 @@ public class NewJPanel extends javax.swing.JPanel {
     }
     
     public void saveData(String fileNameRaw) {
-        Project project = new Project(this.currentBlockLabels, this.currentBlocks, this.currentBlocksNames);
+        
+        Path parentPath = Paths.get(System.getProperty("user.dir"));
+        
+//        Path parentPath = filePath.getParent();
+
+        parentPath = parentPath.resolve("GUIDesign");
+//        parentPath.resolveSibling("GUIDesign");
+        
+        Path settingPath = parentPath.resolveSibling(fileNameRaw);
+        
+        this.saveAndReloadPath = settingPath.toString();
+        
+        ProjectStore extraneousData = new ProjectStore(fileNameRaw); 
+        Project project = new Project(fileNameRaw, this.currentBlockLabels, currentBlocks, this.currentBlocksNames);
+        
         String fileName = fileNameRaw + ".ser";
-            
+        
+        //store main data
         try (FileOutputStream fileOut = new FileOutputStream(fileName);
              ObjectOutputStream out = new ObjectOutputStream(fileOut)) {
             // Creates a FileWriter object to write to the file named "data.txt"
@@ -1208,6 +1785,27 @@ public class NewJPanel extends javax.swing.JPanel {
             // Closes the writer, which ensures all data is flushed to the file
 //            fileWriter.close(); 
             System.out.println("Data successfully saved to data.txt");
+        } catch (IOException i) {
+            
+            this.errorMessage = "Data couldn't be saved. Please choose a new file name or use a correct path";
+            render();
+            
+            i.printStackTrace();
+            return;
+        }
+        
+        //store path info for future loading and settings
+        try (FileOutputStream fileOut = new FileOutputStream(this.settingFileName);
+             ObjectOutputStream out = new ObjectOutputStream(fileOut)) {
+            // Creates a FileWriter object to write to the file named "data.txt"
+//            FileWriter fileWriter = new FileWriter("project1");
+            
+            // Writes the string data to the file
+            out.writeObject(extraneousData);
+            
+            // Closes the writer, which ensures all data is flushed to the file
+//            fileWriter.close(); 
+            System.out.println("Data successfully saved to settings.txt");
         } catch (IOException i) {
             
             this.errorMessage = "Data couldn't be saved. Please choose a new file name or use a correct path";
@@ -1233,12 +1831,19 @@ public class NewJPanel extends javax.swing.JPanel {
         }
         this.mainBlockPanel.repaint();
     }
+    
     public void loadData(String path) throws IOException, ClassNotFoundException {
+//        this.saveAndReloadPath = path;
+        
         //remove all to prepare for new jlabels
+
         this.mainBlockPanel.removeAll(); 
         
         Project p = null;
-
+        
+        System.out.println("--------------------");
+        System.out.println(path);
+        
         FileInputStream fileIn = new FileInputStream(path);
         ObjectInputStream in = new ObjectInputStream(fileIn);
             
@@ -1247,13 +1852,61 @@ public class NewJPanel extends javax.swing.JPanel {
         System.out.println("Object deserialized successfully.");
         
         this.currentBlockLabels = p.getLabelList();
-        this.currentBlocks = p.getBlockList();
+        currentBlocks = p.getBlockList();
         this.currentBlocksNames = p.getNameList();
         
         //load new jlabels
         addLabelsBackToPanel();
         
+        Path targetPath = Paths.get(path);
+        
+        String nameWithExtension = targetPath.getFileName().toString();
+        
+        setAdvice("'" + path + "' auto-uploaded successfully.");
+        this.errorMessage = "";
+        
+        saveProjectNameTextField.setText(nameWithExtension.substring(0, nameWithExtension.length()-4));
+        
         render();
+        
+        
+//        String name = selectedFile.getName().substring(0, (int) selectedFile.getName().length()-4);
+//                
+//                setAdvice("'" + name + "' saved successfully.");
+//                saveProjectNameTextField.setText(name);
+//                render();
+    }
+    
+    public void loadSettings() throws IOException, ClassNotFoundException {
+        //settings
+        
+        //get the parent folder
+        
+        Path parentPath = Paths.get(System.getProperty("user.dir"));
+        
+//        Path parentPath = filePath.getParent();
+
+        parentPath = parentPath.resolve("GUIDesign");
+//        parentPath.resolveSibling("GUIDesign");
+        
+        Path settingPath = parentPath.resolveSibling(this.settingFileName);
+        
+        // will simply fail if the settings.txt file doesn't exist
+        FileInputStream fileInSetting = new FileInputStream(settingPath.toString());
+        ObjectInputStream inSetting = new ObjectInputStream(fileInSetting);
+            
+        // Read the object and cast it back to the original class type
+        ProjectStore ps = (ProjectStore) inSetting.readObject(); 
+        
+//        System.out.println(settingPath.toString());
+        this.saveAndReloadPath = parentPath.resolveSibling( ps.getProjectPath().toString() ).toString();
+//        this.saveAndReloadPath = ps.getProjectPath();
+    }
+    
+    public void initializeSettingsAndProject() throws IOException, ClassNotFoundException {
+        loadSettings();
+                
+        loadData(this.saveAndReloadPath + ".ser");
     }
     
     public void getAbsolutePathAndCreateFileChooser() {
@@ -1274,6 +1927,9 @@ public class NewJPanel extends javax.swing.JPanel {
             try {
                 loadData(selectedFile.getAbsolutePath());
                 
+                // Set the future reload startup string
+                
+                        
                 String name = selectedFile.getName().substring(0, (int) selectedFile.getName().length()-4);
                 
                 setAdvice("'" + name + "' saved successfully.");
@@ -1321,13 +1977,77 @@ public class NewJPanel extends javax.swing.JPanel {
         this.isSimulationThreadRunning = false;
     }
     
+    //for relative scope retreiving within the simulation
+    public static List<VariableDeclaration> getDeclaredVariables() {
+        List<VariableDeclaration> currentVariableDeclarations = new ArrayList<VariableDeclaration>();
+        
+        for (BaseBlock block : currentBlocks) {
+            if (block instanceof VariableDeclaration) {
+                currentVariableDeclarations.add((VariableDeclaration) block);
+            }
+        }
+        
+        return currentVariableDeclarations;
+    }
+    
+    public static void addToDeclaredVariables(VariableDeclaration variable) {
+        currentBlocks.add(variable);
+    }
+    
+    
+    
+    public static List<VariableAssignment> getAssignedVariables() {
+        List<VariableAssignment> currentVariableDeclarations = new ArrayList<VariableAssignment>();
+        
+        for (BaseBlock block : currentBlocks) {
+            if (block instanceof VariableAssignment) {
+                currentVariableDeclarations.add((VariableAssignment) block);
+            }
+        }
+        
+        return currentVariableDeclarations;
+    }
+    
+    public static List<FunctionDeclaration> getDeclaredFunctions() {
+        List<FunctionDeclaration> currentFunctionDeclarations = new ArrayList<FunctionDeclaration>();
+        
+        for (BaseBlock block : currentBlocks) {
+            if (block instanceof FunctionDeclaration) {
+                currentFunctionDeclarations.add((FunctionDeclaration) block);
+            }
+        }
+        
+        return currentFunctionDeclarations;
+    }
+    
+    public static List<FunctionCall> getFunctionCalls() {
+        List<FunctionCall> currentFunctionCalls = new ArrayList<FunctionCall>();
+        
+        for (BaseBlock block : currentBlocks) {
+            if (block instanceof FunctionCall) {
+                currentFunctionCalls.add((FunctionCall) block);
+            }
+        }
+        
+        return currentFunctionCalls;
+    }
+    
+    
     
     
     
     
     
     private void stopSimulationButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_stopSimulationButtonActionPerformed
-        // TODO add your handling code here:
+        this.isSimulationThreadRunning = false;
+        
+        String storedErrors = "";
+        
+        for (VariableDeclaration declaration : getDeclaredVariables()) {
+            storedErrors += declaration.retreiveVariableAssignmentErrors();
+        }
+        
+        setAdvice(storedErrors);
     }//GEN-LAST:event_stopSimulationButtonActionPerformed
     
     public class RunSimulationCurrentBlock implements Runnable {
@@ -1364,10 +2084,246 @@ public class NewJPanel extends javax.swing.JPanel {
         simulationThread.start();
     }//GEN-LAST:event_simulateCurrentPathwayButtonActionPerformed
 
+    
+    
+    
+    
+    
+    private void addVariableButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_addVariableButtonActionPerformed
+        String selectedValue = validVariableList.getSelectedValue();
+        
+        if (selectedValue == null) {
+            this.errorMessage = "No type selected";
+            render();
+        } else {
+
+
+            this.currentBlocksNames.add(operationOrInstructionNameField.getText());
+            
+            ImageIcon icon = new ImageIcon("Resources/Images/VariableImage.png");
+            JLabel addedLabel = new JLabel(operationOrInstructionNameField.getText(), icon, SwingConstants.CENTER);
+            
+            //add a border
+            Border border = BorderFactory.createLineBorder(Color.BLACK, 1);
+            addedLabel.setBorder(border);
+            
+            addedLabel.setVerticalTextPosition(SwingConstants.BOTTOM);
+            addedLabel.setHorizontalTextPosition(SwingConstants.CENTER);
+            
+            addedLabel.setLayout(new BorderLayout());
+//                    
+//            JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+            
+            
+            switch (selectedValue) {
+                case "Variable Declaration":
+                    currentBlocks.add(new VariableDeclaration());
+                    
+                    JTextField internalNameField = new JTextField();
+                    
+                    JList typeList = new JList();
+                    
+                    typeList.setModel(this.embeddedVariableList);
+                    
+                    JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+                    
+//                    JButton changeTrueChannel = new JButton("True");
+//                    JButton changeFalseChannel = new JButton("False");
+                    
+//                    
+                    //resize the font
+                    
+                    internalNameField.addActionListener( e -> {
+                        
+                        String newName = internalNameField.getText();
+                            
+                        for (BaseBlock block : getDeclaredVariables()) {
+                            if (block instanceof VariableDeclaration) {
+                                // if the block label is assimilar to the parent jlabel
+                                if ( ((VariableDeclaration) block).getJLabel().equals( ((JPanel)((JTextField) e.getSource()).getParent()).getParent() ) ) {
+
+                                    ((VariableDeclaration) block).setName(newName);
+                                    
+                                    System.out.println("Updated variableName info");
+
+                                }
+                            }
+                        }
+                            
+                    });
+                    
+                    typeList.addListSelectionListener(e -> {
+                        if (!e.getValueIsAdjusting()) {
+                            String selectedType = (String) typeList.getSelectedValue();
+                            
+                            for (BaseBlock block : getDeclaredVariables()) {
+                                if (block instanceof VariableDeclaration) {
+                                    // if the block label is assimilar to the parent jlabel
+                                    if ( ((VariableDeclaration) block).getJLabel().equals( ((JPanel)((JList) e.getSource()).getParent()).getParent() ) ) {
+                                        
+                                        switch (selectedType) {
+                                            case "Integer":
+                                                ((VariableDeclaration) block).setDataType(VariableType.INTEGER);
+                                                break;
+                                            case "Boolean":
+                                                ((VariableDeclaration) block).setDataType(VariableType.BOOLEAN);
+                                                break;
+                                            case "String":
+                                                ((VariableDeclaration) block).setDataType(VariableType.STRING);
+                                                break;
+                                        }
+                                        
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    
+//                    button.setVerticalTextPosition(SwingConstants.BOTTOM);
+                    
+//                    resizeFont(button,  4);
+                    
+                    //increase the internal textblock button margins
+//                    changeTrueChannel.setMargin(new Insets(3, 3, 3, 3));
+                    internalNameField.setMargin(new Insets(3, 3, 3, 3));
+                    
+//                    changeTrueChannel.setPreferredSize(new Dimension(50, 20));
+                    internalNameField.setPreferredSize(new Dimension(50, 50));
+                    buttonPanel.setOpaque(false);
+                    
+                    buttonPanel.add(internalNameField);
+                    buttonPanel.add(typeList);
+                    
+                    addedLabel.add(buttonPanel, BorderLayout.SOUTH);
+                    
+                    render();
+                    
+                    break;
+                    
+                case "Variable Assignment":
+                    currentBlocks.add(new VariableAssignment());
+                    
+                    JTextField dataToAssign = new JTextField("value");
+                    JTextField targetVariable = new JTextField("target variable name");
+                    
+                    JPanel dataPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+                    
+//                    JButton changeTrueChannel = new JButton("True");
+//                    JButton changeFalseChannel = new JButton("False");
+//                    
+                    //resize the font
+                    
+                    dataToAssign.addActionListener( e -> {
+                        String information = (String) dataToAssign.getText();
+                        
+                        for (BaseBlock block : getAssignedVariables()) {
+//                            if (block instanceof VariableAssignment) {
+                            // if the block label is assimilar to the parent jlabel
+                            if ( ((VariableAssignment) block).getJLabel().equals( ((JPanel)((JTextField) e.getSource()).getParent()).getParent() ) ) {
+                                ((VariableAssignment) block).setAssignmentData(information);
+
+                                System.out.println("Updated assignment data");
+
+
+                            }
+//                            }
+                        }
+                    });
+                    
+                    targetVariable.addActionListener( e -> {
+                        String name = (String) targetVariable.getText();
+                        
+                        for (BaseBlock block : getAssignedVariables()) {
+//                            if (block instanceof VariableAssignment) {
+                            // if the block label is assimilar to the parent jlabel
+                            if ( ((VariableAssignment) block).getJLabel().equals( ((JPanel)((JTextField) e.getSource()).getParent()).getParent() ) ) {
+
+                                //Now that we have found our assignment variable, find the declaration
+
+                                boolean variableAssignmentFound = false;
+
+                                for (BaseBlock targetDeclaration : getDeclaredVariables()) {
+//                                        if (targetDeclaration instanceof VariableDeclaration) {
+
+                                    VariableDeclaration foundDeclaration = ((VariableDeclaration) targetDeclaration);
+
+                                    if (foundDeclaration.getName().equals(name)) {
+
+                                        ((VariableAssignment) block).setAssignedDeclaration(foundDeclaration);
+
+                                        variableAssignmentFound = true;
+                                        
+                                        System.out.println("variable found and reference saved");
+                                    }
+//                                        }
+                                }
+
+                                if (!variableAssignmentFound) {
+                                    this.errorMessage = "No variable associated with entered name";
+                                    
+                                } else {
+                                    this.errorMessage = "variable found and reference saved";
+                                }
+                                render();
+                            }
+//                            }
+                        }
+                    });
+                    
+//                    button.setVerticalTextPosition(SwingConstants.BOTTOM);
+                    
+//                    resizeFont(button,  4);
+                    
+                    //increase the internal textblock button margins
+//                    changeTrueChannel.setMargin(new Insets(3, 3, 3, 3));
+                    dataToAssign.setMargin(new Insets(3, 3, 3, 3));
+                    targetVariable.setMargin(new Insets(3, 3, 3, 3));
+
+//                    changeTrueChannel.setPreferredSize(new Dimension(50, 20));
+                    dataToAssign.setPreferredSize(new Dimension(50, 50));
+                    targetVariable.setPreferredSize(new Dimension(50, 50));
+
+                    dataPanel.setOpaque(false);
+                    targetVariable.setOpaque(false);
+                    
+                    dataPanel.add(dataToAssign);
+                    dataPanel.add(targetVariable);
+                    
+                    addedLabel.add(dataPanel, BorderLayout.SOUTH);
+                    
+                    render();
+                    
+                    break;
+            }
+            
+            //put the label on our linked logic blocks
+            currentBlocks.getLast().setJLabel(addedLabel);
+            
+            //add the labels to the labels list
+            this.currentBlockLabels.add(addedLabel);
+            
+            //add the new label to the main panel
+            this.mainBlockPanel.add(addedLabel);
+            
+            
+            // (100, 58) width and height of image); (0, 0) is the origin.
+            addedLabel.setBounds(0, 0, this.labelWidth + 50, this.labelHeight + 75);
+            
+            //switch current displayed element to current
+            this.indexOfCurrentLabel = currentBlocks.size()-1;
+            render();
+        }
+    }//GEN-LAST:event_addVariableButtonActionPerformed
+
+    private void saveProjectNameTextFieldActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_saveProjectNameTextFieldActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_saveProjectNameTextFieldActionPerformed
+
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton addInstructionButton;
     private javax.swing.JButton addOperatorButton;
+    private javax.swing.JButton addVariableButton;
     private javax.swing.JLabel adviceOutputLabel;
     private javax.swing.JLabel currentElementOutput;
     private javax.swing.JLabel currentElementTypeOutput;
@@ -1380,6 +2336,7 @@ public class NewJPanel extends javax.swing.JPanel {
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JScrollPane jScrollPane3;
+    private javax.swing.JScrollPane jScrollPane4;
     private javax.swing.JSeparator jSeparator1;
     private javax.swing.JPanel mainBlockPanel;
     private java.awt.Menu menu1;
@@ -1399,5 +2356,6 @@ public class NewJPanel extends javax.swing.JPanel {
     private javax.swing.JButton stopSimulationButton;
     private javax.swing.JList<String> validInstructionList;
     private javax.swing.JList<String> validOperationList;
+    private javax.swing.JList<String> validVariableList;
     // End of variables declaration//GEN-END:variables
 }
