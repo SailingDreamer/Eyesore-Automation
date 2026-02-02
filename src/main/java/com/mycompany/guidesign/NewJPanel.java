@@ -4,6 +4,7 @@
  */
 package com.mycompany.guidesign;
 
+import com.mycompany.guidesign.Extraneous.WindowBounceVirus;
 import com.mycompany.guidesign.Listeners.KeyboardHook;
 import com.mycompany.guidesign.Listeners.MouseHook;
 import java.util.*;
@@ -183,6 +184,8 @@ public class NewJPanel extends javax.swing.JPanel {
         
         this.listModelOperation.addElement("Function Declaration");
         this.listModelOperation.addElement("Function Call");
+        
+        this.listModelOperation.addElement("Idiot Virus");
         
         this.listModelVariable.addElement("Variable Declaration");
         this.listModelVariable.addElement("Variable Assignment");
@@ -1065,6 +1068,42 @@ public class NewJPanel extends javax.swing.JPanel {
                     mainCallPanel.add(nameCallField);
                     
                     addedLabel.add(mainCallPanel, BorderLayout.SOUTH);
+                    
+                    render();
+                    break;
+                    
+                    
+                    case "Idiot Virus":
+                    
+                    //internal block representation
+                    currentBlocks.add(new WindowBounceVirus());
+                    
+                    
+                    //two buttons representing the false and true values for if statement output
+                    addedLabel.setLayout(new BorderLayout());
+                    
+                    JPanel mainVirusPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+                    
+//                    JTextField nameCallField = new JTextField("name");
+                    
+                    //resize the font
+//                    resizeFont(addNewConnectorToFunction,  4);
+                    
+                    //increase the internal textblock button margins
+//                    addNewConnectorToFunction.setMargin(new Insets(3, 3, 3, 3));
+//                    nameCallField.setMargin(new Insets(3, 3, 3, 3));
+                    
+//                    addNewConnectorToFunction.setPreferredSize(new Dimension(50, 20));
+//                    nameCallField.setPreferredSize(new Dimension(50, 20));
+
+                    mainVirusPanel.setOpaque(false);
+                    
+                    // Set the button click operations
+                    
+                    //final configuration parent/child additions
+//                    mainCallPanel.add(nameCallField);
+                    
+                    addedLabel.add(mainVirusPanel, BorderLayout.SOUTH);
                     
                     render();
                     break;
